@@ -1,0 +1,65 @@
+services:
+  app:
+    image: ${DOCKER_COMPOSE_IMAGE_NAME}
+    container_name: "${NAME}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${DOCKER_PORT}:80"
+    networks:
+      - default
+
+  postgres:
+    image: "postgres:alpine"
+    container_name: "${NAME}-postgres"
+    environment:
+      - "POSTGRES_USER=${DATABASE_USER}"
+      - "POSTGRES_PASSWORD=${DATABASE_PASSWORD}"
+      - "POSTGRES_DB=${DATABASE_NAME}"
+    volumes:
+      - postgres:/data/postgres
+    networks:
+      - default
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${DATABASE_USER} -d ${DATABASE_NAME} -h localhost -p 5432" ]
+      start_period: 5s
+      interval: 10s
+      timeout: 5s
+
+  pgadmin:
+    image: "dpage/pgadmin4:latest"
+    container_name: "${NAME}-pgadmin-container"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: "${PGADMIN_DEFAULT_EMAIL}"
+      PGADMIN_DEFAULT_PASSWORD: "${PGADMIN_DEFAULT_PASSWORD}"
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+    volumes:
+      - "pgadmin_data:/var/lib/pgadmin"
+    ports:
+      - "5050:80"
+    networks:
+      - default
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - "-O"
+        - "-"
+        - "http://localhost:80/misc/ping"
+      interval: 10s
+      timeout: 10s
+      start_period: 160s
+      retries: 3
+
+networks:
+  default:
+    name: "${NAME}-backend"
+    driver: bridge
+
+volumes:
+  postgres:
+    name: "${NAME}-postgres"
+  pgadmin_data:
+    name: "${NAME}-pgadmin"
+
